@@ -488,6 +488,11 @@ adds real `actions/checkout` histories at depths 1 and 2, fixture
 repositories for a release merge and a verify run, and the schema's
 verdict on every file in `tests/fixtures/releases/`.
 
+The standalone Atheris harnesses fuzz container parsing, registry
+pinning and output escaping. Install Atheris separately, then run
+`python3 tests/fuzz_containers.py`, `python3 tests/fuzz_registry.py`
+or `python3 tests/fuzz_escaping.py`; each starts with its embedded seeds.
+
 [build-metadata-action]: https://github.com/lfreleng-actions/build-metadata-action
 [docker-promote-action]: https://github.com/lfreleng-actions/docker-promote-action
 [docker-workflows]: https://github.com/lfreleng-actions/docker-workflows
