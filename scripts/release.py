@@ -148,7 +148,7 @@ def parse_containers(
     prefix = f"Invalid containers list in {release_file}: {CONTAINERS_INVALID}"
     try:
         containers = _load(text)
-    except ValueError as error:
+    except (ValueError, RecursionError) as error:
         raise ActionError(f"{prefix}; yq returned no usable JSON") from error
     if not isinstance(containers, list):
         raise ActionError(f"{prefix}; containers is {_describe(containers)}")
