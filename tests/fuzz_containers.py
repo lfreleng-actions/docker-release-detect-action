@@ -15,7 +15,7 @@ from decimal import Decimal, InvalidOperation
 from importlib import import_module
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import cast
 
 _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
@@ -28,7 +28,7 @@ _NODE_OVERRIDES = ("", "1_000", "0x1F")
 _JSON_NUMBER = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?")
 _NAME_COMPONENT = re.compile(r"[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*", re.ASCII)
 _TAG = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,127}", re.ASCII)
-_RELEASE: ModuleType | None = None
+_release: ModuleType | None = None
 
 
 def _seed(mode: int, node_override: int, text: str) -> bytes:
@@ -89,7 +89,7 @@ def _nodes_for(text: str, override: str) -> list[list[str]]:
         return ("number", raw)
 
     try:
-        containers = json.loads(
+        containers: object = json.loads(
             text,
             parse_int=number,
             parse_float=number,
@@ -102,15 +102,20 @@ def _nodes_for(text: str, override: str) -> list[list[str]]:
 
     result: list[list[str]] = []
     override_used = False
-    for entry in containers:
-        version: Any = entry.get("version") if isinstance(entry, dict) else None
-        if isinstance(version, tuple) and len(version) == 2:
-            tag = "!!float" if any(char in version[1] for char in ".eE") else "!!int"
-            node_text = version[1]
-            if override and not override_used:
-                node_text = override
-                override_used = True
-            result.append([tag, "", node_text])
+    for entry in cast(list[object], containers):
+        fields = cast(dict[str, object], entry) if isinstance(entry, dict) else {}
+        version = fields.get("version")
+        if isinstance(version, tuple):
+            parts = cast(tuple[object, ...], version)
+            if len(parts) == 2:
+                _, node_text = cast(tuple[str, str], parts)
+                tag = "!!float" if any(char in node_text for char in ".eE") else "!!int"
+                if override and not override_used:
+                    node_text = override
+                    override_used = True
+                result.append([tag, "", node_text])
+            else:
+                result.append(["!!str", "", ""])
         elif isinstance(version, str):
             result.append(["!!str", "double", version])
         else:
@@ -162,7 +167,7 @@ def _expected_fields(
         return ("number", raw)
 
     try:
-        containers = json.loads(
+        containers: object = json.loads(
             text,
             parse_int=number,
             parse_float=number,
@@ -175,24 +180,28 @@ def _expected_fields(
 
     expected: list[tuple[str, str]] = []
     seen: set[str] = set()
-    for index, entry in enumerate(containers):
+    for index, entry in enumerate(cast(list[object], containers)):
         if not isinstance(entry, dict):
             return None
-        name = entry.get("name")
+        fields = cast(dict[str, object], entry)
+        name = fields.get("name")
         if not isinstance(name, str) or name in seen:
             return None
         if any(not _NAME_COMPONENT.fullmatch(part) for part in name.split("/")):
             return None
         seen.add(name)
-        version = entry.get("version")
+        version = fields.get("version")
         if isinstance(version, str):
             if not _TAG.fullmatch(version):
                 return None
             expected.append((name, version))
             continue
-        if not isinstance(version, tuple) or len(version) != 2 or mode == "refuse":
+        if not isinstance(version, tuple) or mode == "refuse":
             return None
-        raw = version[1]
+        parts = cast(tuple[object, ...], version)
+        if len(parts) != 2:
+            return None
+        raw = cast(tuple[str, str], parts)[1]
         node_text = nodes[index][2] if index < len(nodes) else raw
         rendered = (
             _literal_number(raw, node_text)
@@ -205,18 +214,22 @@ def _expected_fields(
     return expected
 
 
-def valid_result(result: Any, expected: list[tuple[str, str]] | None) -> bool:
+def valid_result(result: object, expected: list[tuple[str, str]] | None) -> bool:
     """Check result shape, all planted names, string versions and tag grammar."""
     if expected is None or type(result) is not list or not result:
         return False
-    if len(result) != len(expected):
+    entries = cast(list[object], result)
+    if len(entries) != len(expected):
         return False
 
     names: set[str] = set()
-    for entry, (expected_name, expected_version) in zip(result, expected, strict=True):
-        if type(entry) is not dict or set(entry) != {"name", "version"}:
+    for entry, (expected_name, expected_version) in zip(entries, expected, strict=True):
+        if type(entry) is not dict:
             return False
-        name, version = entry["name"], entry["version"]
+        fields = cast(dict[str, object], entry)
+        if set(fields) != {"name", "version"}:
+            return False
+        name, version = fields["name"], fields["version"]
         if type(name) is not str or name != expected_name or name in names:
             return False
         if any(not _NAME_COMPONENT.fullmatch(part) for part in name.split("/")):
@@ -261,18 +274,18 @@ def TestOneInput(data: bytes) -> None:
 
 
 def _release_module() -> ModuleType:
-    global _RELEASE
-    if _RELEASE is None:
-        _RELEASE = import_module("scripts.release")
-    return _RELEASE
+    global _release
+    if _release is None:
+        _release = import_module("scripts.release")
+    return _release
 
 
 def main() -> None:
     import atheris
 
-    global _RELEASE
+    global _release
     with instrument_atheris_imports(atheris):
-        _RELEASE = import_module("scripts.release")
+        _release = import_module("scripts.release")
     with seed_corpus(sys.argv, SEEDS):
         atheris.Setup(sys.argv, TestOneInput)
         atheris.Fuzz()

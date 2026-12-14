@@ -25,7 +25,7 @@ _REGISTRY = re.compile(
     r"[A-Za-z0-9.-]+(:[0-9]+)?(/[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*)*",
     re.ASCII,
 )
-_RELEASE: ModuleType | None = None
+_release: ModuleType | None = None
 
 SEEDS = (
     b"registry.example.org\x00registry.example.org\x00image",
@@ -98,18 +98,18 @@ def TestOneInput(data: bytes) -> None:
 
 
 def _release_module() -> ModuleType:
-    global _RELEASE
-    if _RELEASE is None:
-        _RELEASE = import_module("scripts.release")
-    return _RELEASE
+    global _release
+    if _release is None:
+        _release = import_module("scripts.release")
+    return _release
 
 
 def main() -> None:
     import atheris
 
-    global _RELEASE
+    global _release
     with instrument_atheris_imports(atheris):
-        _RELEASE = import_module("scripts.release")
+        _release = import_module("scripts.release")
     with seed_corpus(sys.argv, SEEDS):
         atheris.Setup(sys.argv, TestOneInput)
         atheris.Fuzz()

@@ -18,7 +18,7 @@ import json
 import re
 import shutil
 import subprocess
-from typing import Any
+from typing import cast
 
 from scripts.gha import ActionError
 
@@ -102,7 +102,7 @@ _NODE = (
 )
 
 
-def _json(path: str, expression: str) -> Any:
+def _json(path: str, expression: str) -> object:
     raw = _run(path, expression, "-o=json", "-I=0")
     try:
         return json.loads(raw)
@@ -110,12 +110,12 @@ def _json(path: str, expression: str) -> Any:
         raise ActionError(f"Cannot read {path} as YAML: yq returned no JSON") from error
 
 
-def node(path: str, field: str) -> Any:
+def node(path: str, field: str) -> object:
     """yq's [tag, style, text] for a top-level field."""
     return _json(path, f".{field} | explode(.) | {_NODE}")
 
 
-def version_nodes(path: str) -> list[Any]:
+def version_nodes(path: str) -> list[object]:
     """yq's [tag, style, text] for each containers entry's version.
 
     An entry that is not a mapping yields a placeholder, so indices
@@ -126,4 +126,4 @@ def version_nodes(path: str) -> list[Any]:
         "[(.containers // []) | explode(.) | .[] | "
         f'((select(tag == "!!map") | .version | {_NODE}) // null)]',
     )
-    return found if isinstance(found, list) else []
+    return cast(list[object], found) if isinstance(found, list) else []

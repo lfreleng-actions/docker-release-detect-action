@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
-from typing import Any
+from typing import NoReturn, cast
 
 from scripts.gha import ActionError, visible
 from scripts.numbers import Node, jq_tostring, literal_text, resolve
@@ -46,11 +46,11 @@ class _Number:
     literal: str
 
 
-def _reject_constant(name: str) -> Any:
+def _reject_constant(name: str) -> NoReturn:
     raise ValueError(f"not JSON: {name}")
 
 
-def _load(text: str) -> Any:
+def _load(text: str) -> object:
     return json.loads(
         text,
         parse_int=_Number,
@@ -60,7 +60,7 @@ def _load(text: str) -> Any:
 
 
 # json.loads, with _load's hooks, yields exactly these types.
-_KINDS: dict[type, str] = {
+_KINDS: dict[type[object], str] = {
     dict: "a mapping",
     list: "a list",
     str: "a string",
@@ -69,7 +69,7 @@ _KINDS: dict[type, str] = {
 }
 
 
-def _describe(value: Any) -> str:
+def _describe(value: object) -> str:
     return _KINDS.get(type(value), "null")
 
 
@@ -87,7 +87,7 @@ def _name_problem(name: str) -> str | None:
 
 
 def _version(
-    value: Any, node: Callable[[], Node | None], mode: str, where: str
+    value: object, node: Callable[[], Node | None], mode: str, where: str
 ) -> tuple[str | None, str | None]:
     """The version as a tag, or why it is not one.
 
@@ -129,7 +129,7 @@ def parse_containers(
     text: str,
     release_file: str,
     mode: str = "literal",
-    nodes: Callable[[], list[Any]] = list,
+    nodes: Callable[[], Sequence[object]] = list,
 ) -> list[dict[str, str]]:
     """Validate yq's JSON for ``containers``; return {name, version} pairs.
 
@@ -137,7 +137,7 @@ def parse_containers(
     from ``nodes``, yq's [tag, style, text] for each entry's version,
     and every other key is dropped, as the lane's jq did.
     """
-    fetched: list[list[Any]] = []
+    fetched: list[Sequence[object]] = []
 
     def node_at(index: int) -> Node | None:
         if not fetched:
@@ -156,11 +156,12 @@ def parse_containers(
         raise ActionError(f"{prefix}; containers is empty")
     result: list[dict[str, str]] = []
     seen: set[str] = set()
-    for index, entry in enumerate(containers, start=1):
+    for index, entry in enumerate(cast(list[object], containers), start=1):
         where = f"entry {index}"
         if not isinstance(entry, dict):
             raise ActionError(f"{prefix}; {where} is {_describe(entry)}")
-        name = entry.get("name")
+        fields = cast(dict[str, object], entry)
+        name = fields.get("name")
         if not isinstance(name, str):
             raise ActionError(
                 f"{prefix}; {where}: name is {_describe(name)}, not a string"
@@ -169,7 +170,7 @@ def parse_containers(
         if problem:
             raise ActionError(f"{prefix}; {where}: {problem}")
         version, problem = _version(
-            entry.get("version"),
+            fields.get("version"),
             partial(node_at, index - 1),
             mode,
             f"The version of containers {where} ({visible(name)}) in {release_file}",

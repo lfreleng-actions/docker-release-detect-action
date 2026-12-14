@@ -20,7 +20,7 @@ if str(_ROOT) not in sys.path:
 
 from tests.fuzz_support import instrument_atheris_imports, seed_corpus  # noqa: E402
 
-_GHA: ModuleType | None = None
+_gha: ModuleType | None = None
 
 SEEDS = (
     b"",
@@ -116,18 +116,18 @@ def TestOneInput(data: bytes) -> None:
 
 
 def _gha_module() -> ModuleType:
-    global _GHA
-    if _GHA is None:
-        _GHA = import_module("scripts.gha")
-    return _GHA
+    global _gha
+    if _gha is None:
+        _gha = import_module("scripts.gha")
+    return _gha
 
 
 def main() -> None:
     import atheris
 
-    global _GHA
+    global _gha
     with instrument_atheris_imports(atheris):
-        _GHA = import_module("scripts.gha")
+        _gha = import_module("scripts.gha")
     with seed_corpus(sys.argv, SEEDS):
         atheris.Setup(sys.argv, TestOneInput)
         atheris.Fuzz()
