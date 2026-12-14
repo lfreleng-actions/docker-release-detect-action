@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 
@@ -20,7 +20,9 @@ def instrument_atheris_imports(module: object) -> AbstractContextManager[None]:
 
 
 @contextmanager
-def seed_corpus(arguments: list[str], seeds: tuple[bytes, ...]) -> Iterator[None]:
+def seed_corpus(
+    arguments: list[str], seeds: tuple[bytes, ...]
+) -> Generator[None, None, None]:
     """Append a temporary seed directory unless an input file was named."""
     if any(Path(argument).is_file() for argument in arguments[1:]):
         yield

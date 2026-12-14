@@ -25,7 +25,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any
+from typing import cast
 
 from scripts.gha import ActionError, visible
 
@@ -64,13 +64,16 @@ class Node:
 
     tag: str
     style: str
-    text: Any
+    text: object
 
     @classmethod
-    def from_yq(cls, raw: Any) -> Node | None:
+    def from_yq(cls, raw: object) -> Node | None:
         """A Node from yq's [tag, style, text] triple, if it is one."""
-        if isinstance(raw, list) and len(raw) == 3:
-            tag, style, text = raw
+        if isinstance(raw, list):
+            values = cast(list[object], raw)
+            if len(values) != 3:
+                return None
+            tag, style, text = values
             if isinstance(tag, str) and isinstance(style, str):
                 return cls(tag, style, text)
         return None
@@ -202,7 +205,11 @@ def resolve(node: Node, mode: str, lane: str, where: str) -> str:
     if number is None:
         # Jenkins reads text here, even where yq reads 0b101 or 1_000
         # as an integer.
-        return node.text if node.tag in NUMBER_TAGS else lane
+        if node.tag in NUMBER_TAGS and isinstance(node.text, str):
+            return node.text
+        if node.tag in NUMBER_TAGS:
+            return cast(str, node.text)
+        return lane
     if isinstance(number, float) and not math.isfinite(number):
         raise ActionError(
             f"{where} is {visible(str(node.text))}, not a finite number; "
